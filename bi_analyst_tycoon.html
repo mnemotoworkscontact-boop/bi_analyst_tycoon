@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BI Analyst Tycoon: Data to Insights</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        terminal: {
+                            base: '#0f172a',
+                            surface: '#1e293b',
+                            border: '#334155',
+                            accent: '#10b981',
+                            warn: '#f59e0b',
+                            err: '#ef4444'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['Courier New', 'Consolas', 'monospace'],
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        @keyframes pulse-subtle {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.92; transform: scale(0.995); }
+        }
+        .retro-glow {
+            box-shadow: 0 0 15px rgba(14, 165, 233, 0.25);
+        }
+        .data-error-cell {
+            background-color: rgba(239, 68, 68, 0.2);
+            border: 2px dashed #ef4444;
+            cursor: pointer;
+            animation: pulse-subtle 1.2s infinite;
+        }
+        .data-fixed-cell {
+            background-color: rgba(16, 185, 129, 0.18);
+            border: 1px solid #10b981;
+        }
+        /* Custom scrollbar for raw data tables */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-500 selection:text-white">
+
+    <!-- Top Navigation / KPI Bar -->
+    <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-30 px-4 py-3 shadow-md">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="p-2 bg-brand-600 rounded-lg text-white shadow-sm flex items-center justify-center">
+                    <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold tracking-tight text-white flex items-center gap-2">
+                        BI Analyst Tycoon <span class="text-xs px-2 py-0.5 rounded bg-brand-900/80 text-brand-400 border border-brand-800">v1.2</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 font-mono">Mission: Data Cleaning ➔ Visualization ➔ Actionable Insights</p>
+                </div>
+            </div>
+
+            <!-- Stats Ribbon -->
+            <div class="flex items-center gap-4 text-xs font-mono">
+                <div class="bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">
+                    <span class="text-slate-400 block text-[10px]">CAREER RANK</span>
+                    <span id="rank-display" class="font-bold text-brand-400">Junior Analyst</span>
+                </div>
+                <div class="bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">
+                    <span class="text-slate-400 block text-[10px]">CONSULTING SCORE</span>
+                    <span id="score-display" class="font-bold text-amber-400 text-sm">0 pts</span>
+                </div>
+                <div class="bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">
+                    <span class="text-slate-400 block text-[10px]">ACCURACY</span>
+                    <span id="accuracy-display" class="font-bold text-emerald-400">100%</span>
+                </div>
+                <button id="sound-toggle" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg border border-slate-700 transition" title="Toggle Sound">
+                    <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Canvas Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-6 flex flex-col">
+        <!-- Start Screen -->
+        <div id="screen-welcome" class="flex-1 flex flex-col items-center justify-center text-center p-6 bg-slate-900/60 border border-slate-800 rounded-2xl shadow-xl my-auto">
+            <div class="w-20 h-20 bg-gradient-to-tr from-brand-600 to-indigo-600 rounded-2xl flex items-center justify-center text-white mb-6 shadow-lg shadow-brand-500/20">
+                <i data-lucide="line-chart" class="w-10 h-10"></i>
+            </div>
+            <h2 class="text-2xl md:text-4xl font-extrabold text-white mb-3">Data to Insights: BI Analyst Tycoon</h2>
+            <p class="text-slate-300 max-w-xl text-sm md:text-base leading-relaxed mb-6">
+                会社各部署から舞い込む混沌とした実データを整形し、最適なBIチャートを選定して、経営陣へ刺さるアクション提言を叩き込め！データドリブン意思決定の覇者を目指そう。
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-2xl w-full text-left mb-8 text-xs">
+                <div class="p-3 bg-slate-800/90 rounded-xl border border-slate-700/80">
+                    <div class="text-emerald-400 font-bold mb-1 flex items-center gap-1.5">
+                        <i data-lucide="wrench" class="w-4 h-4"></i> 1. データクレンジング
+                    </div>
+                    <p class="text-slate-400">NULL値、型崩れ、外れ値異常をタップして補正・除外。</p>
+                </div>
+                <div class="p-3 bg-slate-800/90 rounded-xl border border-slate-700/80">
+                    <div class="text-brand-400 font-bold mb-1 flex items-center gap-1.5">
+                        <i data-lucide="pie-chart" class="w-4 h-4"></i> 2. 適切なチャート選定
+                    </div>
+                    <p class="text-slate-400">KPI要件に応じた最適な可視化（散布図・ウォーターフォール等）を選択。</p>
+                </div>
+                <div class="p-3 bg-slate-800/90 rounded-xl border border-slate-700/80">
+                    <div class="text-amber-400 font-bold mb-1 flex items-center gap-1.5">
+                        <i data-lucide="briefcase" class="w-4 h-4"></i> 3. 経営アクション提言
+                    </div>
+                    <p class="text-slate-400">見せかけの相関に惑わされず、最も事業インパクトのある施策を提言。</p>
+                </div>
+            </div>
+            <button id="btn-start" class="px-8 py-3.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-bold rounded-xl shadow-lg shadow-brand-500/25 transition transform hover:-translate-y-0.5 active:translate-y-0 flex items-center gap-2">
+                <span>業務を開始する（ゲームスタート）</span>
+                <i data-lucide="play" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Gameplay Dashboard -->
+        <div id="screen-game" class="hidden flex-1 flex-col gap-5">
+            <!-- Stage Header & Timer Ribbon -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <span id="dept-badge" class="px-3 py-1 text-xs font-bold rounded-md bg-purple-900/60 text-purple-300 border border-purple-700">営業推進部</span>
+                    <div>
+                        <h2 id="project-title" class="font-bold text-white text-base">Q3 顧客解約率（Churn）と割引率の相関分析</h2>
+                        <p id="project-kpi" class="text-xs text-slate-400">目標KPI: 継続課金LTVの最大化</p>
+                    </div>
+                </div>
+
+                <!-- Progress & Timer Bar -->
+                <div class="flex items-center gap-6 w-full md:w-auto">
+                    <!-- Step Indicator -->
+                    <div class="flex items-center gap-2 text-xs font-mono">
+                        <span id="step-pill-1" class="px-2 py-1 bg-brand-600 text-white rounded font-bold">1. クレンジング</span>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-600"></i>
+                        <span id="step-pill-2" class="px-2 py-1 bg-slate-800 text-slate-400 rounded">2. チャート選定</span>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-600"></i>
+                        <span id="step-pill-3" class="px-2 py-1 bg-slate-800 text-slate-400 rounded">3. 経営提言</span>
+                    </div>
+
+                    <!-- SLA Deadline Timer -->
+                    <div class="flex items-center gap-2 ml-auto">
+                        <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
+                        <div class="w-28 bg-slate-800 rounded-full h-2.5 overflow-hidden border border-slate-700">
+                            <div id="timer-bar" class="bg-amber-400 h-2.5 rounded-full transition-all duration-300" style="width: 100%"></div>
+                        </div>
+                        <span id="timer-text" class="text-xs font-mono font-bold text-amber-400 w-8">30s</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stage 1: Data Cleaning Console -->
+            <div id="stage-cleaning" class="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="p-1.5 bg-rose-950 text-rose-400 border border-rose-800 rounded">
+                                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                            </span>
+                            <h3 class="text-sm font-bold text-slate-200">未処理のRawデータテーブル: 異常値・欠損（赤枠）をタップして正規化せよ</h3>
+                        </div>
+                        <span id="errors-remaining" class="text-xs font-mono px-2 py-1 bg-rose-950/80 text-rose-300 border border-rose-800 rounded">
+                            残異常値: 3件
+                        </span>
+                    </div>
+
+                    <p class="text-xs text-slate-400 mb-4">
+                        ※CSV取込時のフォーマット不一致、NULL（欠損）、文字化け、異常値を修復してください。
+                    </p>
+
+                    <!-- Data Table -->
+                    <div class="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/60">
+                        <table class="w-full text-xs text-left border-collapse">
+                            <thead class="bg-slate-800/80 text-slate-300 font-mono text-[11px] uppercase border-b border-slate-700">
+                                <tr id="table-headers">
+                                    <!-- Dynamic headers -->
+                                </tr>
+                            </thead>
+                            <tbody id="table-body" class="divide-y divide-slate-800/60 font-mono">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800">
+                    <span class="text-xs text-slate-400">すべての異常セルをクリックすると自動的に次ステップへ移行します。</span>
+                    <button id="btn-skip-cleaning" class="text-xs text-slate-500 hover:text-slate-300 underline">強制スキップ（ペナルティ -50pts）</button>
+                </div>
+            </div>
+
+            <!-- Stage 2: Chart Selector Console -->
+            <div id="stage-chart" class="hidden flex-1 bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="p-1.5 bg-blue-950 text-blue-400 border border-blue-800 rounded">
+                            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                        </span>
+                        <h3 class="text-sm font-bold text-slate-200">ビジュアライゼーション選定: 問いを最も直感的に解き明かすチャートは？</h3>
+                    </div>
+                    <div class="p-3 bg-slate-950 rounded-lg border border-slate-800 mb-5">
+                        <span class="text-xs text-brand-400 font-bold block mb-1">【経営陣からの分析課題クエリ】</span>
+                        <p id="chart-prompt-text" class="text-sm text-slate-200 font-medium">
+                            「値引き率（0〜50%）を過剰に適用した顧客群が、本当に3ヶ月後に解約しやすくなっているのか、2変数の相関と外れ値傾向を一目で確認したい。」
+                        </p>
+                    </div>
+
+                    <!-- 4 Chart Options Grid -->
+                    <div id="chart-options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Chart cards dynamically generated -->
+                    </div>
+                </div>
+
+                <div id="chart-feedback" class="text-xs font-mono mt-3 text-slate-400 min-h-[20px]"></div>
+            </div>
+
+            <!-- Stage 3: Strategic Action Recommendation -->
+            <div id="stage-action" class="hidden flex-1 bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="p-1.5 bg-emerald-950 text-emerald-400 border border-emerald-800 rounded">
+                            <i data-lucide="lightbulb" class="w-4 h-4"></i>
+                        </span>
+                        <h3 class="text-sm font-bold text-slate-200">意思決定フェーズ: データ分析結果から導く最適なエグゼクティブ提言は？</h3>
+                    </div>
+                    <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 mb-5">
+                        <div class="flex items-center gap-2 text-xs text-emerald-400 font-bold mb-1">
+                            <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> BIダッシュボード分析完了
+                        </div>
+                        <p id="action-insight-summary" class="text-sm text-slate-300 leading-relaxed font-mono">
+                            分析結果: 値引き30%以上のグループは獲得時CVRは高いが、翌月解約率が通常比2.8倍に跳ね上がっており、獲得コスト（CAC）回収前に赤字転落していることが判明。
+                        </p>
+                    </div>
+
+                    <!-- 3 Actionable Options -->
+                    <div id="action-options-container" class="space-y-3">
+                        <!-- Injected dynamic actions -->
+                    </div>
+                </div>
+
+                <div id="action-feedback" class="text-xs font-mono mt-3 text-slate-400 min-h-[20px]"></div>
+            </div>
+        </div>
+
+        <!-- Round Complete / Mission Report Modal -->
+        <div id="modal-round-report" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-2xl p-6 shadow-2xl relative text-center">
+                <div id="report-icon-container" class="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center text-white shadow-lg">
+                    <i id="report-icon" data-lucide="award" class="w-8 h-8"></i>
+                </div>
+                <h3 id="report-title" class="text-xl font-bold text-white mb-1">プロジェクト納品完了！</h3>
+                <p id="report-subtitle" class="text-xs text-slate-400 mb-6 font-mono">Executive Approval Rating: 94%</p>
+
+                <div class="grid grid-cols-3 gap-3 bg-slate-950 p-4 rounded-xl border border-slate-800 text-left mb-6 font-mono text-xs">
+                    <div>
+                        <span class="text-slate-500 block text-[10px]">ROUND SCORE</span>
+                        <span id="report-score-add" class="text-emerald-400 font-bold text-sm">+420 pts</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block text-[10px]">TIME REMAINING</span>
+                        <span id="report-time" class="text-amber-400 font-bold text-sm">12s</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block text-[10px]">ACCURACY BONUS</span>
+                        <span id="report-bonus" class="text-brand-400 font-bold text-sm">x1.2</span>
+                    </div>
+                </div>
+
+                <div id="badge-earned-box" class="hidden mb-6 p-3 bg-brand-950/60 border border-brand-800 rounded-lg text-xs text-brand-300 flex items-center gap-3 text-left">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-brand-400 shrink-0"></i>
+                    <div>
+                        <span class="font-bold block">称号バッジ獲得:</span>
+                        <span id="badge-earned-title">データドリブン・コマンダー</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button id="btn-next-mission" class="flex-1 py-3 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-xl shadow-lg shadow-brand-500/20 transition flex items-center justify-center gap-2 text-sm">
+                        <span>次の分析プロジェクトへ</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Career Summary End Modal (After 4 Quarters / Projects) -->
+        <div id="modal-career-end" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-2xl p-6 shadow-2xl text-center">
+                <div class="w-16 h-16 bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-950 mx-auto mb-4 rounded-2xl flex items-center justify-center shadow-lg">
+                    <i data-lucide="trophy" class="w-9 h-9"></i>
+                </div>
+                <h3 class="text-2xl font-black text-white mb-1">年度BI評価レポート完了</h3>
+                <p class="text-xs text-slate-400 font-mono mb-6">全社横断データインサイト提供ミッション完遂</p>
+
+                <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 text-center mb-6">
+                    <span class="text-xs text-slate-400 font-mono block mb-1">最終コンサルティングスコア</span>
+                    <span id="final-total-score" class="text-3xl font-black text-amber-400 tracking-tight">1,840 pts</span>
+                    <div class="mt-3 pt-3 border-t border-slate-800 flex justify-around text-xs font-mono">
+                        <div>
+                            <span class="text-slate-500 block">最終役職称号</span>
+                            <span id="final-rank-title" class="text-brand-400 font-bold">Chief Data Officer (CDO)</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 block">総合判断精度</span>
+                            <span id="final-accuracy-val" class="text-emerald-400 font-bold">92%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button id="btn-replay" class="w-full py-3.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-bold rounded-xl shadow-lg transition text-sm flex items-center justify-center gap-2">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span>新たなアナリストキャリアを開始する</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer Status -->
+    <footer class="bg-slate-900/50 border-t border-slate-800/80 py-2.5 px-4 text-center text-[11px] text-slate-500 font-mono">
+        BI Analyst Tycoon &bull; Practical BI Scenarios: Sales, Marketing, Supply Chain & Logistics &bull; Pure Vanilla Web Architecture
+    </footer>
+
+    <!-- Game Engine Script -->
+    <script>
+        /* ==========================================================================
+           Web Audio API Sound Engine (No external sound assets needed)
+           ========================================================================== */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+            }
+
+            playBeep(freq = 440, type = 'sine', duration = 0.1, gainVal = 0.1) {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {
+                    console.warn("Audio unavailable", e);
+                }
+            }
+
+            success() {
+                if (!this.enabled) return;
+                this.playBeep(523.25, 'sine', 0.08, 0.15); // C5
+                setTimeout(() => this.playBeep(659.25, 'sine', 0.1, 0.15), 80); // E5
+                setTimeout(() => this.playBeep(783.99, 'sine', 0.15, 0.15), 160); // G5
+            }
+
+            fixData() {
+                this.playBeep(880, 'triangle', 0.06, 0.12);
+            }
+
+            error() {
+                this.playBeep(220, 'sawtooth', 0.18, 0.12);
+            }
+
+            levelUp() {
+                if (!this.enabled) return;
+                [440, 554, 659, 880].forEach((freq, idx) => {
+                    setTimeout(() => this.playBeep(freq, 'sine', 0.15, 0.2), idx * 100);
+                });
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        /* ==========================================================================
+           Curated BI Scenario Data Repository
+           ========================================================================== */
+        const SCENARIOS = [
+            {
+                dept: "営業推進本部",
+                title: "Q3 顧客離脱要因とディスカウント適用の実態調査",
+                kpi: "優良アカウントLTV向上・粗利益率防衛",
+                deadline: 35,
+                // Stage 1: Data Cleaning
+                cleaning: {
+                    headers: ["CustomerID", "契約プラン", "値引き率(%)", "利用月数", "解約フラグ"],
+                    rows: [
+                        { cells: ["CUST-104", "Enterprise", "10%", "24", "継続"], isError: false },
+                        { cells: ["CUST-105", "N/A", "50%", "2", "解約"], isError: true, fixVal: "Standard", errCol: 1, fixReason: "NULL欠損を最頻プラン補完" },
+                        { cells: ["CUST-106", "Pro", "15%", "14", "継続"], isError: false },
+                        { cells: ["CUST-107", "Enterprise", "-999%", "6", "継続"], isError: true, fixVal: "0%", errCol: 2, fixReason: "入力値の符号外れ値異常を0%正規化" },
+                        { cells: ["CUST-108", "Standard", "45%", "1", "解約"], isError: false },
+                        { cells: ["CUST-109", "Pro", "20%", "ERROR#VAL", "解約"], isError: true, fixVal: "3", errCol: 3, fixReason: "破損テキスト文字列をログ実測値で修復" }
+                    ]
+                },
+                // Stage 2: Chart Selection
+                chartSelection: {
+                    prompt: "「値引き率と解約までの利用月数の相関、および特異な解約クラスターの分布を瞬時に経営陣へ明示したい。」最適な可視化は？",
+                    options: [
+                        {
+                            id: "scatter",
+                            name: "散布図 (Scatter Plot)",
+                            icon: "scatter-chart",
+                            desc: "X軸: 値引き率 × Y軸: 継続月数でプロットし、解約ステータスで色分け分布を明示。",
+                            correct: true,
+                            feedback: "正解！2つの連続量（値引き率×利用期間）の相関と外れ値クラスタを一目で特定できます。"
+                        },
+                        {
+                            id: "pie",
+                            name: "円グラフ (Pie Chart)",
+                            icon: "pie-chart",
+                            desc: "全体の解約率割合（解約 vs 継続）を構成比として円グラフ表示。",
+                            correct: false,
+                            feedback: "不正解。円グラフは単一の比率しか示せず、値引き率との多変量相関を検証できません。"
+                        },
+                        {
+                            id: "funnel",
+                            name: "ファネルチャート (Funnel)",
+                            icon: "filter",
+                            desc: "資料請求から商談、契約までの段階別遷移歩留まりを表す。",
+                            correct: false,
+                            feedback: "不正解。ファネルは購買プロセスの遷移図であり、値引き率と利用月数の相関分析には不適です。"
+                        },
+                        {
+                            id: "waterfall",
+                            name: "ウォーターフォール (Waterfall)",
+                            icon: "bar-chart",
+                            desc: "期首から期末への売上増減要因の内訳積み上げを表す。",
+                            correct: false,
+                            feedback: "不正解。増減要因の寄与度を見るには有効ですが、個別アカウントの相関プロットには適しません。"
+                        }
+                    ]
+                },
+                // Stage 3: Strategic Executive Recommendation
+                recommendation: {
+                    summary: "データ分析結果: 値引き率35%超のアカウントは、初動獲得こそ速いものの、平均3.2ヶ月で82%が解約。オンボーディングコストが回収できず累損を生む要因になっていた。",
+                    options: [
+                        {
+                            text: "値引き率上限を全社一律20%に制限し、導入後オンボーディング伴走サポートを無償付帯するプランへ移行提案する。",
+                            impact: "High",
+                            correct: true,
+                            score: 300,
+                            reason: "素晴らしい洞察！目先の成約率ではなく、LTVと健全なユニットエコノミクスを最大化する経営的解策です。"
+                        },
+                        {
+                            text: "初月解約を防ぐため、さらに値引き幅を60%に拡大して価格訴求を強める。",
+                            impact: "Critical Danger",
+                            correct: false,
+                            score: -100,
+                            reason: "悪手です！赤字体質を悪化させ、解約予備軍をさらに呼び込んでしまいます。"
+                        },
+                        {
+                            text: "解約データを気にせず、広告費を倍増させて新規商談数のみを追う。",
+                            impact: "Low",
+                            correct: false,
+                            score: -50,
+                            reason: "穴の空いたバケツに水を注ぐ典型例。根本的なチャーン構造が放置されます。"
+                        }
+                    ]
+                }
+            },
+            {
+                dept: "グローバル・サプライチェーン部",
+                title: "各物流ハブ拠点における在庫回転率と遅延ボトルの特定",
+                kpi: "滞留在庫25%削減・配送リードタイム短縮",
+                deadline: 32,
+                cleaning: {
+                    headers: ["Warehouse", "保管容積比(%)", "日次出庫数", "平均滞留日数", "遅延ステータス"],
+                    rows: [
+                        { cells: ["Tokyo Hub", "85%", "1,450", "4.2日", "正常"], isError: false },
+                        { cells: ["Osaka Hub", "98%", "320", "28.5日", "遅延警報"], isError: false },
+                        { cells: ["Nagoya Hub", "???", "890", "5.1日", "正常"], isError: true, fixVal: "72%", errCol: 1, fixReason: "センサ欠測値を拠点直近平均で補正" },
+                        { cells: ["Fukuoka Hub", "60%", "-50", "3.0日", "正常"], isError: true, fixVal: "480", errCol: 2, fixReason: "入出庫逆転による負の出庫数を絶対値修復" },
+                        { cells: ["Sendai Hub", "94%", "210", "NULL", "遅延警報"], isError: true, fixVal: "31.2日", errCol: 3, fixReason: "欠損ログをWMS伝票タイムスタンプから復元" }
+                    ]
+                },
+                chartSelection: {
+                    prompt: "「国内全拠点の『在庫容量ひっ迫度』×『平均滞留日数』を同時に俯瞰し、緊急介入が必要なボトルネック拠点を赤色ヒートマップで強調したい。」",
+                    options: [
+                        {
+                            id: "heatmap",
+                            name: "ヒートマップマトリクス (Heatmap Matrix)",
+                            icon: "grid",
+                            desc: "各拠点を行、滞留指標を列として、危険度スコアを色のグラデーションで一覧可視化。",
+                            correct: true,
+                            feedback: "正解！多拠点・多変量の危険状態を色彩グラデーションで即座に認知できます。"
+                        },
+                        {
+                            id: "donut",
+                            name: "ドーナツチャート (Donut)",
+                            icon: "disc",
+                            desc: "全国の出庫個数シェアを円環グラフで表現。",
+                            correct: false,
+                            feedback: "不正解。出庫シェアの比率しか分からず、各拠点の遅延ボトルネックは発見できません。"
+                        },
+                        {
+                            id: "line",
+                            name: "単一折れ線グラフ (Single Line)",
+                            icon: "activity",
+                            desc: "東京拠点の月次出庫推移のみを1本の線で表示。",
+                            correct: false,
+                            feedback: "不正解。複数拠点の多角的クロス比較ができません。"
+                        },
+                        {
+                            id: "treemap",
+                            name: "折れ線＋レーダーチャート",
+                            icon: "compass",
+                            desc: "各拠点の5大パラメータを多角形レーダーで個別描画。",
+                            correct: false,
+                            feedback: "拠点数が多いと重なり合って判読困難になります。ヒートマップが最適です。"
+                        }
+                    ]
+                },
+                recommendation: {
+                    summary: "分析結果: 大阪・仙台拠点は特定カテゴリー（大型季節家電）の引当予測が外れ、保管容積95%超で入出庫導線が物理的にスタックしていた。",
+                    options: [
+                        {
+                            text: "近隣の余力拠点（名古屋・東京）へ在庫を一時バッファ移送し、季節商品の動的ディスカウントクリアランスを実行する。",
+                            impact: "High",
+                            correct: true,
+                            score: 320,
+                            reason: "的確です！物理的スタックを解消しつつ、滞留在庫のキャッシュ化を同時に図る施策です。"
+                        },
+                        {
+                            text: "全拠点に新しいフォークリフトを一斉発注して作業員を増やす。",
+                            impact: "Medium",
+                            correct: false,
+                            score: 50,
+                            reason: "コストが膨大になり、根本的な需要予測と拠点間配分の歪みが解決しません。"
+                        },
+                        {
+                            text: "大阪・仙台拠点の新規入荷を完全に停止し、既存在庫がゼロになるまで放置する。",
+                            impact: "Low",
+                            correct: false,
+                            score: -80,
+                            reason: "定番商品まで欠品を起こし、売上機会損失が甚大になります。"
+                        }
+                    ]
+                }
+            },
+            {
+                dept: "マーケティング統括部",
+                title: "広告チャネル別CPA・ROASと売上貢献度の要因分解",
+                kpi: "ROAS 350%維持・獲得CACの適正化",
+                deadline: 30,
+                cleaning: {
+                    headers: ["広告チャネル", "投下費用(万円)", "獲得CV数", "ROAS(%)", "異常検知"],
+                    rows: [
+                        { cells: ["Search Ads", "250", "410", "380%", "正常"], isError: false },
+                        { cells: ["Social Video", "180", "120", "-15%", "警告"], isError: true, fixVal: "185%", errCol: 3, fixReason: "売上連携APIエラーによるマイナス値を売上データから正しく再集計" },
+                        { cells: ["Affiliate", "NULL", "220", "420%", "正常"], isError: true, fixVal: "90", errCol: 1, fixReason: "未計上の成果報酬額を確定ASP請求書から反映" },
+                        { cells: ["Display DSP", "120", "30", "65%", "要注意"], isError: false },
+                        { cells: ["Influencer", "80", "ERR_DIV0", "290%", "正常"], isError: true, fixVal: "75", errCol: 2, fixReason: "タグ未発火によるゼロ除算エラーを実CV数で補正" }
+                    ]
+                },
+                chartSelection: {
+                    prompt: "「予算期首から各チャネルの投資増減とCV寄与を経て、最終営業利益にどう着地したのか『プラス・マイナスの積み上げ分解』を示したい。」",
+                    options: [
+                        {
+                            id: "waterfall",
+                            name: "ウォーターフォールチャート (滝グラフ)",
+                            icon: "bar-chart-2",
+                            desc: "初期予算から各チャネルの増減寄与（緑/赤）を累積し、最終着地額を段差バーで表現。",
+                            correct: true,
+                            feedback: "完全正解！各要因のプラス/マイナスの増減寄与と最終着地を直感的に説明できるBIの定番です。"
+                        },
+                        {
+                            id: "scatter",
+                            name: "バブルチャート",
+                            icon: "circle",
+                            desc: "チャネルごとのCPAとCV数を円の大きさでプロット。",
+                            correct: false,
+                            feedback: "悪くはないですが、「予算から利益への累積積み上げプロセス」を表現するにはウォーターフォールが圧倒的です。"
+                        },
+                        {
+                            id: "area",
+                            name: "100%積み上げ面グラフ",
+                            icon: "layers",
+                            desc: "時系列でのチャネル割合の変化を100%基準で塗る。",
+                            correct: false,
+                            feedback: "不正解。利益の増減やマイナス貢献を把握することができません。"
+                        },
+                        {
+                            id: "gauge",
+                            name: "スピードメーター型ゲージ",
+                            icon: "gauge",
+                            desc: "今月の総売上進捗率のみを針で表示。",
+                            correct: false,
+                            feedback: "不正解。チャネル別の多角的増減要因が完全に抜け落ちてしまいます。"
+                        }
+                    ]
+                },
+                recommendation: {
+                    summary: "分析結果: Display DSPはCPAが高騰しROAS65%で予算食い潰し状態。一方でAffiliateとSearch Adsは高ROASにも関わらず予算上限に達してインプレッション機会損失が発生。",
+                    options: [
+                        {
+                            text: "低効率なDisplay DSP予算の70%を即時リバランスし、余力のあるSearch指名・Affiliate枠へリアロケーションする。",
+                            impact: "High",
+                            correct: true,
+                            score: 350,
+                            reason: "完璧な意思決定！追加コストゼロでポートフォリオ全体のROASと純利益を即座に底上げできます。"
+                        },
+                        {
+                            text: "DSPの効果が出るまでさらに追加で月額100万円の予算枠を投入する。",
+                            impact: "Dangerous",
+                            correct: false,
+                            score: -120,
+                            reason: "サンクコスト（埋没費用）の罠に囚われた典型的な失敗例です。"
+                        },
+                        {
+                            text: "すべてのWeb広告を停止し、オフラインのチラシ配りに全額投資する。",
+                            impact: "Low",
+                            correct: false,
+                            score: -90,
+                            reason: "極端すぎて測定可能性と安定したWeb獲得パイプラインを喪失します。"
+                        }
+                    ]
+                }
+            }
+        ];
+
+        /* ==========================================================================
+           Game State Management
+           ========================================================================== */
+        const gameState = {
+            currentScenarioIdx: 0,
+            currentStep: 1, // 1: Cleaning, 2: Chart, 3: Recommendation
+            score: 0,
+            totalDecisions: 0,
+            correctDecisions: 0,
+            timer: null,
+            timeLeft: 30,
+            timerMax: 30,
+            remainingErrors: 0,
+            unlockedBadges: [],
+            isGameOver: false
+        };
+
+        const ranks = [
+            { min: 0, title: "Junior Data Analyst" },
+            { min: 400, title: "BI Specialist" },
+            { min: 800, title: "Lead Data Strategist" },
+            { min: 1200, title: "VP of Business Intelligence" },
+            { min: 1600, title: "Chief Data Officer (CDO)" }
+        ];
+
+        /* ==========================================================================
+           DOM Elements Selection
+           ========================================================================== */
+        const elWelcome = document.getElementById('screen-welcome');
+        const elGame = document.getElementById('screen-game');
+        const elBtnStart = document.getElementById('btn-start');
+        const elDeptBadge = document.getElementById('dept-badge');
+        const elProjectTitle = document.getElementById('project-title');
+        const elProjectKpi = document.getElementById('project-kpi');
+
+        const elStep1 = document.getElementById('step-pill-1');
+        const elStep2 = document.getElementById('step-pill-2');
+        const elStep3 = document.getElementById('step-pill-3');
+
+        const elStageCleaning = document.getElementById('stage-cleaning');
+        const elStageChart = document.getElementById('stage-chart');
+        const elStageAction = document.getElementById('stage-action');
+
+        const elTimerBar = document.getElementById('timer-bar');
+        const elTimerText = document.getElementById('timer-text');
+        const elScoreDisplay = document.getElementById('score-display');
+        const elRankDisplay = document.getElementById('rank-display');
+        const elAccuracyDisplay = document.getElementById('accuracy-display');
+        const elErrorsRemaining = document.getElementById('errors-remaining');
+
+        const elTableHeaders = document.getElementById('table-headers');
+        const elTableBody = document.getElementById('table-body');
+        const elBtnSkipCleaning = document.getElementById('btn-skip-cleaning');
+
+        const elChartPromptText = document.getElementById('chart-prompt-text');
+        const elChartOptionsContainer = document.getElementById('chart-options-container');
+        const elChartFeedback = document.getElementById('chart-feedback');
+
+        const elActionInsightSummary = document.getElementById('action-insight-summary');
+        const elActionOptionsContainer = document.getElementById('action-options-container');
+        const elActionFeedback = document.getElementById('action-feedback');
+
+        const elModalReport = document.getElementById('modal-round-report');
+        const elReportScoreAdd = document.getElementById('report-score-add');
+        const elReportTime = document.getElementById('report-time');
+        const elReportBonus = document.getElementById('report-bonus');
+        const elBtnNextMission = document.getElementById('btn-next-mission');
+        const elBadgeEarnedBox = document.getElementById('badge-earned-box');
+        const elBadgeEarnedTitle = document.getElementById('badge-earned-title');
+
+        const elModalCareerEnd = document.getElementById('modal-career-end');
+        const elFinalTotalScore = document.getElementById('final-total-score');
+        const elFinalRankTitle = document.getElementById('final-rank-title');
+        const elFinalAccuracyVal = document.getElementById('final-accuracy-val');
+        const elBtnReplay = document.getElementById('btn-replay');
+
+        const elSoundToggle = document.getElementById('sound-toggle');
+        const elSoundIcon = document.getElementById('sound-icon');
+
+        /* ==========================================================================
+           Core Game Logic
+           ========================================================================== */
+
+        // Start button trigger
+        elBtnStart.addEventListener('click', () => {
+            sfx.init();
+            sfx.success();
+            elWelcome.classList.add('hidden');
+            elGame.classList.remove('hidden');
+            elGame.classList.add('flex');
+            startScenario(0);
+        });
+
+        // Sound toggle
+        elSoundToggle.addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            if (sfx.enabled) {
+                elSoundIcon.setAttribute('data-lucide', 'volume-2');
+                sfx.fixData();
+            } else {
+                elSoundIcon.setAttribute('data-lucide', 'volume-x');
+            }
+            lucide.createIcons();
+        });
+
+        function updateCareerMetrics() {
+            // Update Rank Title
+            let currentRank = ranks[0].title;
+            for (let i = ranks.length - 1; i >= 0; i--) {
+                if (gameState.score >= ranks[i].min) {
+                    currentRank = ranks[i].title;
+                    break;
+                }
+            }
+            elRankDisplay.textContent = currentRank;
+            elScoreDisplay.textContent = `${gameState.score} pts`;
+
+            // Accuracy Calculation
+            const acc = gameState.totalDecisions > 0 
+                ? Math.round((gameState.correctDecisions / gameState.totalDecisions) * 100) 
+                : 100;
+            elAccuracyDisplay.textContent = `${acc}%`;
+        }
+
+        function startScenario(index) {
+            if (index >= SCENARIOS.length) {
+                showCareerSummary();
+                return;
+            }
+
+            gameState.currentScenarioIdx = index;
+            const scenario = SCENARIOS[index];
+
+            // Setup Header Info
+            elDeptBadge.textContent = scenario.dept;
+            elProjectTitle.textContent = scenario.title;
+            elProjectKpi.textContent = `目標KPI: ${scenario.kpi}`;
+
+            // Reset Timer
+            gameState.timeLeft = scenario.deadline;
+            gameState.timerMax = scenario.deadline;
+            updateTimerDisplay();
+
+            clearInterval(gameState.timer);
+            gameState.timer = setInterval(() => {
+                gameState.timeLeft--;
+                updateTimerDisplay();
+                if (gameState.timeLeft <= 0) {
+                    clearInterval(gameState.timer);
+                    handleTimeOut();
+                }
+            }, 1000);
+
+            // Start Step 1
+            goToStep(1);
+        }
+
+        function updateTimerDisplay() {
+            const pct = Math.max(0, (gameState.timeLeft / gameState.timerMax) * 100);
+            elTimerBar.style.width = `${pct}%`;
+            elTimerText.textContent = `${gameState.timeLeft}s`;
+
+            if (pct < 30) {
+                elTimerBar.className = "bg-rose-500 h-2.5 rounded-full transition-all duration-300";
+                elTimerText.className = "text-xs font-mono font-bold text-rose-500 w-8";
+            } else {
+                elTimerBar.className = "bg-amber-400 h-2.5 rounded-full transition-all duration-300";
+                elTimerText.className = "text-xs font-mono font-bold text-amber-400 w-8";
+            }
+        }
+
+        function handleTimeOut() {
+            sfx.error();
+            gameState.score = Math.max(0, gameState.score - 50);
+            updateCareerMetrics();
+            alert("⏰ SLA納期アラート！締め切り超過により減点されました。急ぎ次のステップへ進めます。");
+            if (gameState.currentStep === 1) goToStep(2);
+            else if (gameState.currentStep === 2) goToStep(3);
+            else completeMissionRound(0);
+        }
+
+        function goToStep(stepNum) {
+            gameState.currentStep = stepNum;
+
+            // Update step pills
+            [elStep1, elStep2, elStep3].forEach((pill, idx) => {
+                if (idx + 1 === stepNum) {
+                    pill.className = "px-2.5 py-1 bg-brand-600 text-white rounded font-bold shadow-sm";
+                } else if (idx + 1 < stepNum) {
+                    pill.className = "px-2.5 py-1 bg-emerald-900/60 text-emerald-300 rounded font-mono border border-emerald-700";
+                } else {
+                    pill.className = "px-2.5 py-1 bg-slate-800 text-slate-500 rounded font-mono";
+                }
+            });
+
+            elStageCleaning.classList.add('hidden');
+            elStageChart.classList.add('hidden');
+            elStageAction.classList.add('hidden');
+
+            const scenario = SCENARIOS[gameState.currentScenarioIdx];
+
+            if (stepNum === 1) {
+                elStageCleaning.classList.remove('hidden');
+                setupDataCleaningStage(scenario.cleaning);
+            } else if (stepNum === 2) {
+                elStageChart.classList.remove('hidden');
+                setupChartStage(scenario.chartSelection);
+            } else if (stepNum === 3) {
+                elStageAction.classList.remove('hidden');
+                setupActionStage(scenario.recommendation);
+            }
+            lucide.createIcons();
+        }
+
+        /* --------------------------------------------------------------------------
+           Stage 1: Cleaning Logic
+           -------------------------------------------------------------------------- */
+        function setupDataCleaningStage(cleaningData) {
+            // Build Headers
+            elTableHeaders.innerHTML = cleaningData.headers.map(h => `<th class="px-4 py-2.5">${h}</th>`).join('') + '<th class="px-3 py-2.5 text-center">Status</th>';
+
+            let errorCount = 0;
+            cleaningData.rows.forEach(r => { if(r.isError) errorCount++; });
+            gameState.remainingErrors = errorCount;
+            elErrorsRemaining.textContent = `残異常値: ${errorCount}件`;
+            elErrorsRemaining.className = "text-xs font-mono px-2 py-1 bg-rose-950/80 text-rose-300 border border-rose-800 rounded";
+
+            // Build Rows
+            elTableBody.innerHTML = '';
+            cleaningData.rows.forEach((row, rowIdx) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/40 transition";
+
+                row.cells.forEach((val, colIdx) => {
+                    const td = document.createElement('td');
+                    td.className = "px-4 py-3";
+                    
+                    if (row.isError && row.errCol === colIdx) {
+                        td.className += " data-error-cell text-rose-300 font-bold rounded";
+                        td.textContent = val;
+                        td.title = "タップして正規化";
+                        td.addEventListener('click', () => {
+                            if (!td.classList.contains('data-fixed-cell')) {
+                                sfx.fixData();
+                                td.className = "px-4 py-3 data-fixed-cell text-emerald-300 font-bold rounded transition duration-200";
+                                td.textContent = row.fixVal;
+                                
+                                // Notification badge
+                                const badge = tr.querySelector('.row-status');
+                                if (badge) {
+                                    badge.className = "row-status text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700";
+                                    badge.textContent = "修復済";
+                                }
+
+                                gameState.score += 50;
+                                gameState.totalDecisions++;
+                                gameState.correctDecisions++;
+                                updateCareerMetrics();
+
+                                gameState.remainingErrors--;
+                                elErrorsRemaining.textContent = `残異常値: ${gameState.remainingErrors}件`;
+
+                                if (gameState.remainingErrors <= 0) {
+                                    sfx.success();
+                                    elErrorsRemaining.textContent = `データ正規化完了！`;
+                                    elErrorsRemaining.className = "text-xs font-mono px-2 py-1 bg-emerald-950 text-emerald-300 border border-emerald-700 rounded";
+                                    setTimeout(() => goToStep(2), 700);
+                                }
+                            }
+                        });
+                    } else {
+                        td.textContent = val;
+                    }
+                    tr.appendChild(td);
+                });
+
+                // Status Column
+                const tdStatus = document.createElement('td');
+                tdStatus.className = "px-3 py-3 text-center";
+                const span = document.createElement('span');
+                span.className = row.isError 
+                    ? "row-status text-[10px] px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800"
+                    : "text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400";
+                span.textContent = row.isError ? "要修正" : "整合OK";
+                tdStatus.appendChild(span);
+                tr.appendChild(tdStatus);
+
+                elTableBody.appendChild(tr);
+            });
+        }
+
+        elBtnSkipCleaning.addEventListener('click', () => {
+            gameState.score = Math.max(0, gameState.score - 50);
+            updateCareerMetrics();
+            goToStep(2);
+        });
+
+        /* --------------------------------------------------------------------------
+           Stage 2: Chart Selector Logic
+           -------------------------------------------------------------------------- */
+        function setupChartStage(chartData) {
+            elChartPromptText.textContent = chartData.prompt;
+            elChartOptionsContainer.innerHTML = '';
+            elChartFeedback.textContent = '';
+
+            chartData.options.forEach(opt => {
+                const card = document.createElement('div');
+                card.className = "p-4 bg-slate-950 hover:bg-slate-800/80 border border-slate-800 hover:border-brand-500 rounded-xl cursor-pointer transition transform hover:-translate-y-0.5 flex flex-col justify-between";
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center gap-2 mb-2 text-white font-bold text-sm">
+                            <i data-lucide="${opt.icon}" class="w-4 h-4 text-brand-400"></i>
+                            <span>${opt.name}</span>
+                        </div>
+                        <p class="text-xs text-slate-400 leading-relaxed">${opt.desc}</p>
+                    </div>
+                    <div class="mt-4 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                        <span>クリックしてチャート採択</span>
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </div>
+                `;
+
+                card.addEventListener('click', () => {
+                    gameState.totalDecisions++;
+                    if (opt.correct) {
+                        sfx.success();
+                        gameState.correctDecisions++;
+                        gameState.score += 150;
+                        updateCareerMetrics();
+                        card.className += " border-emerald-500 bg-emerald-950/20";
+                        elChartFeedback.className = "text-xs font-mono mt-3 text-emerald-400 font-bold";
+                        elChartFeedback.textContent = `✔ ${opt.feedback}`;
+                        setTimeout(() => goToStep(3), 1100);
+                    } else {
+                        sfx.error();
+                        gameState.score = Math.max(0, gameState.score - 40);
+                        updateCareerMetrics();
+                        card.className += " border-rose-500 bg-rose-950/20";
+                        elChartFeedback.className = "text-xs font-mono mt-3 text-rose-400 font-bold";
+                        elChartFeedback.textContent = `✖ ${opt.feedback}`;
+                    }
+                });
+
+                elChartOptionsContainer.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        /* --------------------------------------------------------------------------
+           Stage 3: Strategic Recommendation Logic
+           -------------------------------------------------------------------------- */
+        function setupActionStage(recomData) {
+            elActionInsightSummary.textContent = recomData.summary;
+            elActionOptionsContainer.innerHTML = '';
+            elActionFeedback.textContent = '';
+
+            recomData.options.forEach(opt => {
+                const btn = document.createElement('div');
+                btn.className = "p-4 bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500 rounded-xl cursor-pointer transition text-left flex items-start gap-3.5";
+                btn.innerHTML = `
+                    <div class="p-2 bg-slate-800 rounded-lg text-slate-300 mt-0.5 shrink-0">
+                        <i data-lucide="check-square" class="w-4 h-4"></i>
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-xs md:text-sm text-slate-200 font-medium leading-relaxed">${opt.text}</p>
+                        <span class="inline-block mt-2 text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">想定影響度: ${opt.impact}</span>
+                    </div>
+                `;
+
+                btn.addEventListener('click', () => {
+                    gameState.totalDecisions++;
+                    if (opt.correct) {
+                        sfx.success();
+                        gameState.correctDecisions++;
+                        gameState.score += opt.score;
+                        updateCareerMetrics();
+                        btn.className += " border-emerald-500 bg-emerald-950/30";
+                        elActionFeedback.className = "text-xs font-mono mt-3 text-emerald-400 font-bold";
+                        elActionFeedback.textContent = `✔ 承認獲得: ${opt.reason}`;
+                        clearInterval(gameState.timer);
+                        setTimeout(() => completeMissionRound(opt.score), 1200);
+                    } else {
+                        sfx.error();
+                        gameState.score = Math.max(0, gameState.score + opt.score);
+                        updateCareerMetrics();
+                        btn.className += " border-rose-500 bg-rose-950/30";
+                        elActionFeedback.className = "text-xs font-mono mt-3 text-rose-400 font-bold";
+                        elActionFeedback.textContent = `✖ 却下: ${opt.reason}`;
+                    }
+                });
+
+                elActionOptionsContainer.appendChild(btn);
+            });
+            lucide.createIcons();
+        }
+
+        /* --------------------------------------------------------------------------
+           Mission Round Complete & Career End
+           ========================================================================== */
+        function completeMissionRound(actionScoreGained) {
+            sfx.levelUp();
+            const timeBonus = gameState.timeLeft * 5;
+            gameState.score += timeBonus;
+            updateCareerMetrics();
+
+            // Populate Modal
+            elReportScoreAdd.textContent = `+${actionScoreGained + timeBonus} pts`;
+            elReportTime.textContent = `${gameState.timeLeft}s 残`;
+            elReportBonus.textContent = timeBonus > 0 ? `+${timeBonus} (速度ボーナス)` : "なし";
+
+            // Check Special Badges
+            elBadgeEarnedBox.classList.add('hidden');
+            if (gameState.score >= 500 && !gameState.unlockedBadges.includes("badge-sql")) {
+                gameState.unlockedBadges.push("badge-sql");
+                elBadgeEarnedTitle.textContent = "「データドリブン・コマンダー」 (累計500pt到達)";
+                elBadgeEarnedBox.classList.remove('hidden');
+            } else if (gameState.score >= 1000 && !gameState.unlockedBadges.includes("badge-cdo")) {
+                gameState.unlockedBadges.push("badge-cdo");
+                elBadgeEarnedTitle.textContent = "「執行役員級インサイトマスター」 (累計1,000pt到達)";
+                elBadgeEarnedBox.classList.remove('hidden');
+            }
+
+            elModalReport.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        elBtnNextMission.addEventListener('click', () => {
+            elModalReport.classList.add('hidden');
+            startScenario(gameState.currentScenarioIdx + 1);
+        });
+
+        function showCareerSummary() {
+            clearInterval(gameState.timer);
+            sfx.levelUp();
+
+            elFinalTotalScore.textContent = `${gameState.score} pts`;
+            
+            let finalRank = ranks[0].title;
+            for (let i = ranks.length - 1; i >= 0; i--) {
+                if (gameState.score >= ranks[i].min) {
+                    finalRank = ranks[i].title;
+                    break;
+                }
+            }
+            elFinalRankTitle.textContent = finalRank;
+
+            const acc = gameState.totalDecisions > 0 
+                ? Math.round((gameState.correctDecisions / gameState.totalDecisions) * 100) 
+                : 100;
+            elFinalAccuracyVal.textContent = `${acc}%`;
+
+            elModalCareerEnd.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        elBtnReplay.addEventListener('click', () => {
+            gameState.score = 0;
+            gameState.totalDecisions = 0;
+            gameState.correctDecisions = 0;
+            gameState.unlockedBadges = [];
+            elModalCareerEnd.classList.add('hidden');
+            updateCareerMetrics();
+            startScenario(0);
+        });
+
+        // Initialize Lucide Icons on load
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
